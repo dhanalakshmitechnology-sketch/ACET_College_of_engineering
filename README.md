@@ -126,7 +126,18 @@ kubectl apply -f k8s/hpa.yaml
 kubectl apply -f k8s/ingress-lb.yaml
 ```
 
-## AWS Terraform Deployment
+## AWS Terraform & EKS Deployment
+### One-Command Deploy (Recommended via AWS CloudShell)
+Open **AWS CloudShell** in your AWS Console and run:
+```bash
+git clone https://github.com/dhanalakshmitechnology-sketch/ACET_College_of_engineering.git
+cd ACET_College_of_engineering
+chmod +x scripts/deploy-aws-eks.sh
+./scripts/deploy-aws-eks.sh
+```
+*(If your GHCR packages are private, export `GHCR_USER` and `GHCR_TOKEN` before running, or set the 4 packages to Public on GitHub.)*
+
+### Manual Terraform Apply
 ```bash
 cd infra-aws
 terraform init
