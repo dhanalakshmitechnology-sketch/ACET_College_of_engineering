@@ -1,0 +1,303 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: acet-cloudscale-config
+  namespace: acet-cloudscale
+data:
+  ENVIRONMENT: "production"
+  LOG_LEVEL: "INFO"
+  COLLEGE_NAME: "Akshaya College of Engineering and Technology"
+  PROMETHEUS_URL: "http://prometheus:9090"
+  AI_ENGINE_URL: "http://acet-ai-engine:9100"
+  AI_ORCHESTRATION_MODE: "kubernetes"
+  K8S_NAMESPACE: "acet-cloudscale"
+  K8S_BACKEND_DEPLOYMENT: "acet-backend"
+  AI_SCRAPE_INTERVAL_SECONDS: "10"
+  AI_CPU_HIGH_THRESHOLD: "0.72"
+  AI_MEM_HIGH_THRESHOLD: "0.80"
+  AI_LATENCY_P95_THRESHOLD_MS: "450"
+  AI_MIN_REPLICAS: "3"
+  AI_MAX_REPLICAS: "12"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: acet-cloudscale-secrets
+  namespace: acet-cloudscale
+type: Opaque
+stringData:
+  POSTGRES_DB: "acet_cloudscale"
+  POSTGRES_USER: "acet_admin"
+  POSTGRES_PASSWORD: "replace-with-kms-managed-pg-password"
+  REDIS_PASSWORD: "replace-with-kms-managed-redis-password"
+  DATABASE_URL: "postgresql+asyncpg://acet_admin:replace-with-kms-managed-pg-password@postgres:5432/acet_cloudscale"
+  REDIS_URL: "redis://:replace-with-kms-managed-redis-password@redis:6379/0"
+  JWT_SECRET_KEY: "replace-with-64-char-jwt-signing-secret"
+  API_INTERNAL_TOKEN: "replace-with-internal-service-token"
+  GEMINI_API_KEY: ""
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: acet-cloudscale
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: acet-cloudscale
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: acet-cloudscale-secrets
+          volumeMounts:
+            - name: pg-data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+      volumes:
+        - name: pg-data
+          persistentVolumeClaim:
+            claimName: postgres-pvc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: acet-cloudscale
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          command: ["sh", "-c", "redis-server --requirepass $REDIS_PASSWORD --maxmemory 256mb --maxmemory-policy allkeys-lru"]
+          envFrom:
+            - secretRef:
+                name: acet-cloudscale-secrets
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "redis-cli -a $REDIS_PASSWORD ping"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: acet-backend
+  namespace: acet-cloudscale
+  labels:
+    app: acet-backend
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: acet-backend
+  template:
+    metadata:
+      labels:
+        app: acet-backend
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values: ["acet-backend"]
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: backend
+          image: acet-cloudscale/backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: NODE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          envFrom:
+            - configMapRef:
+                name: acet-cloudscale-config
+            - secretRef:
+                name: acet-cloudscale-secrets
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 5"]
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8000
+            initialDelaySeconds: 8
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 12
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: acet-frontend
+  namespace: acet-cloudscale
+  labels:
+    app: acet-frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: acet-frontend
+  template:
+    metadata:
+      labels:
+        app: acet-frontend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+      containers:
+        - name: frontend
+          image: acet-cloudscale/frontend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: acet-ai-engine
+  namespace: acet-cloudscale
+  labels:
+    app: acet-ai-engine
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: acet-ai-engine
+  template:
+    metadata:
+      labels:
+        app: acet-ai-engine
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9100"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: acet-ai-engine-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10002
+      containers:
+        - name: ai-engine
+          image: acet-cloudscale/ai-engine:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9100
+          envFrom:
+            - configMapRef:
+                name: acet-cloudscale-config
+            - secretRef:
+                name: acet-cloudscale-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9100
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"

@@ -1,0 +1,45 @@
+# ==============================================================================
+# ACET-CloudScale | Prometheus Configuration
+# ==============================================================================
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+  external_labels:
+    cluster: "acet-cloudscale"
+    institution: "akshaya-college-of-engineering-and-technology"
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "acet-backend"
+    metrics_path: "/metrics"
+    scrape_interval: 5s
+    dns_sd_configs:
+      - names:
+          - "backend-1"
+          - "backend-2"
+          - "backend-3"
+          - "backend-4"
+          - "backend-5"
+          - "backend-6"
+        type: "A"
+        port: 8000
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: "([^:]+):.*"
+        target_label: node_id
+        replacement: "$1"
+
+  - job_name: "acet-ai-engine"
+    metrics_path: "/metrics"
+    scrape_interval: 10s
+    static_configs:
+      - targets: ["ai-engine:9100"]
+
+  - job_name: "acet-nginx-lb"
+    metrics_path: "/metrics"
+    scrape_interval: 5s
+    static_configs:
+      - targets: ["load-balancer:9091"]

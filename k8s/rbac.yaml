@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: acet-ai-engine-sa
+  namespace: acet-cloudscale
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: acet-ai-orchestrator-role
+  namespace: acet-cloudscale
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments", "deployments/scale"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["pods", "services", "endpoints"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: acet-ai-orchestrator-binding
+  namespace: acet-cloudscale
+subjects:
+  - kind: ServiceAccount
+    name: acet-ai-engine-sa
+    namespace: acet-cloudscale
+roleRef:
+  kind: Role
+  name: acet-ai-orchestrator-role
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: acet-prometheus-sa
+  namespace: acet-cloudscale
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: acet-prometheus-scrape
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "nodes/proxy", "services", "endpoints", "pods"]
+    verbs: ["get", "list", "watch"]
+  - nonResourceURLs: ["/metrics"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: acet-prometheus-scrape-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: acet-prometheus-scrape
+subjects:
+  - kind: ServiceAccount
+    name: acet-prometheus-sa
+    namespace: acet-cloudscale
