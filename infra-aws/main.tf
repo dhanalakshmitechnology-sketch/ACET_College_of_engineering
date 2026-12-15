@@ -320,6 +320,11 @@ resource "aws_iam_role_policy_attachment" "eks_ecr" {
   role       = aws_iam_role.eks_node_role.name
 }
 
+resource "aws_iam_role_policy_attachment" "eks_ebs_csi" {
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
+  role       = aws_iam_role.eks_node_role.name
+}
+
 resource "aws_eks_cluster" "campus_eks" {
   name     = var.project_name
   version  = var.eks_cluster_version
@@ -355,7 +360,14 @@ resource "aws_eks_node_group" "campus_workers" {
     aws_iam_role_policy_attachment.eks_worker_node,
     aws_iam_role_policy_attachment.eks_cni,
     aws_iam_role_policy_attachment.eks_ecr,
+    aws_iam_role_policy_attachment.eks_ebs_csi,
   ]
+}
+
+resource "aws_eks_addon" "ebs_csi_driver" {
+  cluster_name = aws_eks_cluster.campus_eks.name
+  addon_name   = "aws-ebs-csi-driver"
+  depends_on   = [aws_eks_node_group.campus_workers]
 }
 
 # ------------------------------------------------------------------------------

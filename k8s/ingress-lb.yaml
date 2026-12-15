@@ -15,8 +15,7 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - host: cloudscale.acet.edu.in
-      http:
+    - http:
         paths:
           - path: /api
             pathType: Prefix
