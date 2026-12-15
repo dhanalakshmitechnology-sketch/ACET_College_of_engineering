@@ -106,6 +106,15 @@ Watch the Live Ops Command Center as:
 
 ---
 
+## CI/CD & Cloud Container Registry
+Every push to `main` triggers [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) to:
+1. Run `pytest tests/ -v`, compile all Python services, build the React/Vite frontend, validate `infra-aws/` Terraform, and validate `docker-compose.yml`.
+2. Build and publish container images to GitHub Container Registry (`ghcr.io`):
+   - `ghcr.io/dhanalakshmitechnology-sketch/acet-cloudscale-backend:latest`
+   - `ghcr.io/dhanalakshmitechnology-sketch/acet-cloudscale-frontend:latest`
+   - `ghcr.io/dhanalakshmitechnology-sketch/acet-cloudscale-load-balancer:latest`
+   - `ghcr.io/dhanalakshmitechnology-sketch/acet-cloudscale-ai-engine:latest`
+
 ## Kubernetes Deployment
 ```bash
 kubectl apply -f k8s/namespace.yaml

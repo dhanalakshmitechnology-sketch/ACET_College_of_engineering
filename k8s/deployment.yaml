@@ -172,8 +172,8 @@ spec:
                 topologyKey: kubernetes.io/hostname
       containers:
         - name: backend
-          image: acet-cloudscale/backend:latest
-          imagePullPolicy: IfNotPresent
+          image: ghcr.io/dhanalakshmitechnology-sketch/acet-cloudscale-backend:latest
+          imagePullPolicy: Always
           ports:
             - containerPort: 8000
               name: http
@@ -234,8 +234,8 @@ spec:
         runAsUser: 101
       containers:
         - name: frontend
-          image: acet-cloudscale/frontend:latest
-          imagePullPolicy: IfNotPresent
+          image: ghcr.io/dhanalakshmitechnology-sketch/acet-cloudscale-frontend:latest
+          imagePullPolicy: Always
           ports:
             - containerPort: 8080
           readinessProbe:
@@ -279,8 +279,8 @@ spec:
         runAsUser: 10002
       containers:
         - name: ai-engine
-          image: acet-cloudscale/ai-engine:latest
-          imagePullPolicy: IfNotPresent
+          image: ghcr.io/dhanalakshmitechnology-sketch/acet-cloudscale-ai-engine:latest
+          imagePullPolicy: Always
           ports:
             - containerPort: 9100
           envFrom:
