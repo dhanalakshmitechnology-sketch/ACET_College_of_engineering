@@ -13,9 +13,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
 os.environ["NODE_ID"] = "backend-test-1"
 
-BACKEND_ROOT = Path(__file__).resolve().parent.parent / "backend"
-if str(BACKEND_ROOT) not in sys.path:
-    sys.path.insert(0, str(BACKEND_ROOT))
+BACKEND_ROOT = str(Path(__file__).resolve().parent.parent / "backend")
+AI_ROOT = str(Path(__file__).resolve().parent.parent / "ai-engine")
+for mod_name in [k for k in list(sys.modules) if k == "app" or k.startswith("app.")]:
+    sys.modules.pop(mod_name, None)
+if AI_ROOT in sys.path:
+    sys.path.remove(AI_ROOT)
+if BACKEND_ROOT in sys.path:
+    sys.path.remove(BACKEND_ROOT)
+sys.path.insert(0, BACKEND_ROOT)
 
 from app import db as backend_db  # noqa: E402
 from app import main as backend_main  # noqa: E402

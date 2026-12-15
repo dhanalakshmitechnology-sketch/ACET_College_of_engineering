@@ -4,9 +4,12 @@ import sys
 from pathlib import Path
 import pytest
 
-AI_ROOT = Path(__file__).resolve().parent.parent / "ai-engine"
-if str(AI_ROOT) not in sys.path:
-    sys.path.insert(0, str(AI_ROOT))
+AI_ROOT = str(Path(__file__).resolve().parent.parent / "ai-engine")
+for mod_name in [k for k in list(sys.modules) if k == "app" or k.startswith("app.")]:
+    sys.modules.pop(mod_name, None)
+if AI_ROOT in sys.path:
+    sys.path.remove(AI_ROOT)
+sys.path.insert(0, AI_ROOT)
 
 from app.anomaly_detector import TimeSeriesAnomalyDetector
 from app.llm_agent import ReasoningAgent
