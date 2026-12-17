@@ -27,6 +27,18 @@ provider "aws" {
   }
 }
 
+data "aws_availability_zones" "available" {
+  state = "available"
+  filter {
+    name   = "opt-in-status"
+    values = ["opt-in-not-required"]
+  }
+}
+
+locals {
+  azs = length(var.availability_zones) >= 2 ? var.availability_zones : slice(sort(data.aws_availability_zones.available.names), 0, 2)
+}
+
 data "aws_ami" "amazon_linux_2023" {
   most_recent = true
   owners      = ["amazon"]
@@ -59,13 +71,13 @@ resource "aws_subnet" "public" {
   count                   = 2
   vpc_id                  = aws_vpc.main.id
   cidr_block              = cidrsubnet(var.vpc_cidr, 8, count.index + 1)
-  availability_zone       = var.availability_zones[count.index]
+  availability_zone       = local.azs[count.index]
   map_public_ip_on_launch = true
 
   tags = {
-    Name                                          = "${var.project_name}-public-${count.index + 1}"
-    "kubernetes.io/role/elb"                      = "1"
-    "kubernetes.io/cluster/${var.project_name}"   = "shared"
+    Name                                        = "${var.project_name}-public-${count.index + 1}"
+    "kubernetes.io/role/elb"                    = "1"
+    "kubernetes.io/cluster/${var.project_name}" = "shared"
   }
 }
 
@@ -73,12 +85,12 @@ resource "aws_subnet" "private" {
   count             = 2
   vpc_id            = aws_vpc.main.id
   cidr_block        = cidrsubnet(var.vpc_cidr, 8, count.index + 11)
-  availability_zone = var.availability_zones[count.index]
+  availability_zone = local.azs[count.index]
 
   tags = {
-    Name                                          = "${var.project_name}-private-${count.index + 1}"
-    "kubernetes.io/role/internal-elb"             = "1"
-    "kubernetes.io/cluster/${var.project_name}"   = "shared"
+    Name                                        = "${var.project_name}-private-${count.index + 1}"
+    "kubernetes.io/role/internal-elb"           = "1"
+    "kubernetes.io/cluster/${var.project_name}" = "shared"
   }
 }
 
@@ -244,10 +256,10 @@ resource "aws_launch_template" "campus_node" {
 }
 
 resource "aws_autoscaling_group" "campus_asg" {
-  name                = "${var.project_name}-asg"
-  vpc_zone_identifier = aws_subnet.private[*].id
-  target_group_arns   = [aws_lb_target_group.campus_tg.arn]
-  health_check_type   = "ELB"
+  name                      = "${var.project_name}-asg"
+  vpc_zone_identifier       = aws_subnet.private[*].id
+  target_group_arns         = [aws_lb_target_group.campus_tg.arn]
+  health_check_type         = "ELB"
   health_check_grace_period = 120
 
   min_size         = var.min_nodes

@@ -5,7 +5,7 @@
 variable "aws_region" {
   description = "AWS region for ACET-CloudScale deployment"
   type        = string
-  default     = "ap-south-1"
+  default     = "us-east-1"
 }
 
 variable "project_name" {
@@ -27,9 +27,9 @@ variable "vpc_cidr" {
 }
 
 variable "availability_zones" {
-  description = "Availability zones for high availability"
+  description = "Optional list of 2 availability zones; auto-detected from aws_region when empty"
   type        = list(string)
-  default     = ["ap-south-1a", "ap-south-1b"]
+  default     = []
 }
 
 variable "eks_cluster_version" {

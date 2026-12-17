@@ -2,7 +2,7 @@
 # ACET-CloudScale | End-to-End AWS EKS + ALB Cloud Deployment Script
 # ==============================================================================
 param(
-    [string]$AwsRegion = "ap-south-1",
+    [string]$AwsRegion = "us-east-1",
     [string]$ClusterName = "acet-cloudscale"
 )
 

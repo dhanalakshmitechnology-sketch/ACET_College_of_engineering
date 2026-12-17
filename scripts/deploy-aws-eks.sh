@@ -4,7 +4,7 @@
 # ==============================================================================
 set -euo pipefail
 
-AWS_REGION="${AWS_REGION:-ap-south-1}"
+AWS_REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-us-east-1}}"
 CLUSTER_NAME="${CLUSTER_NAME:-acet-cloudscale}"
 TF_VERSION="1.9.8"
 
