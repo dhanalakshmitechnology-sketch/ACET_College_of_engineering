@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 import uuid
@@ -112,15 +113,30 @@ AsyncSessionLocal = async_sessionmaker(
 )
 
 
+_schema_initialized = False
+_schema_lock = asyncio.Lock()
+
+
 async def init_db() -> None:
     """Create tables idempotently if they do not exist."""
-    try:
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-        logger.info("PostgreSQL database schema verified")
-    except Exception as exc:
-        logger.error("Failed to initialize PostgreSQL schema", extra={"error": str(exc)})
-        raise
+    global _schema_initialized
+    async with _schema_lock:
+        if _schema_initialized:
+            return
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+            _schema_initialized = True
+            logger.info("PostgreSQL database schema verified")
+        except Exception as exc:
+            logger.error("Failed to initialize PostgreSQL schema", extra={"error": str(exc)})
+            raise
+
+
+async def ensure_db_initialized() -> None:
+    """Lazily initialize schema if DB was unavailable during container startup."""
+    if not _schema_initialized:
+        await init_db()
 
 
 async def check_db_health() -> bool:
@@ -161,5 +177,6 @@ async def record_audit_log(
 
 async def get_db_session():
     """FastAPI dependency yielding an AsyncSession."""
+    await ensure_db_initialized()
     async with AsyncSessionLocal() as session:
         yield session

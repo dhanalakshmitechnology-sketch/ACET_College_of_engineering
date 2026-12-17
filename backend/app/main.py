@@ -606,7 +606,7 @@ async def get_dashboard_telemetry(
 
     local_snap = telemetry_tracker.snapshot()
 
-    # Merge per-node metrics into LB upstream records
+    # Merge per-node metrics into LB upstream records (or Prometheus pods in Kubernetes)
     nodes: List[Dict[str, Any]] = []
     for upstream in lb_status.get("upstreams", []):
         addr = upstream.get("address", "")
@@ -624,6 +624,22 @@ async def get_dashboard_telemetry(
                 "last_checked": upstream.get("last_checked"),
             }
         )
+    if not nodes:
+        discovered_nodes = sorted(set(node_cpu.keys()) | set(node_mem.keys()) | {settings.node_id})
+        for node_name in discovered_nodes:
+            nodes.append(
+                {
+                    "node_id": node_name,
+                    "address": f"{node_name}:8000",
+                    "healthy": True,
+                    "weight": 1,
+                    "active_conns": 0,
+                    "cpu_utilization": node_cpu.get(node_name, local_snap["cpu_utilization"] if node_name == settings.node_id else 0.10),
+                    "memory_utilization": node_mem.get(node_name, local_snap["memory_utilization"] if node_name == settings.node_id else 0.22),
+                    "rps": round(node_rps.get(node_name, 0.0), 2),
+                    "last_checked": datetime.now(timezone.utc).isoformat(),
+                }
+            )
 
     # 4. PostgreSQL recent AI telemetry, audit logs, lab count, submission count
     ai_events = (
